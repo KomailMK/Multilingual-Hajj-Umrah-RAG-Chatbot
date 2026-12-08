@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, memo } from "react";
 import { Send, User, Bot, ChevronDown, Check, Sparkles, MessageSquare } from "lucide-react";
 import axios from "axios";
 import { motion, AnimatePresence } from "framer-motion";
@@ -17,6 +17,88 @@ const SUGGESTIONS = [
   { en: "How to Perform Hajj?", ar: "ما هي أركان الحج؟" },
   { en: "Recommended Duas for Arafat", ar: "أدعية مستحبة في يوم عرفة" }
 ];
+
+const REMARK_PLUGINS = [remarkGfm as any];
+
+const MARKDOWN_COMPONENTS = {
+  // @ts-ignore
+  h1: ({ node, ...props }) => <h1 className="text-lg font-bold text-white mt-5 mb-3 border-b border-white/10 pb-2" {...props} />,
+  // @ts-ignore
+  h2: ({ node, ...props }) => <h2 className="text-base font-bold text-emerald-400 mt-4 mb-2" {...props} />,
+  // @ts-ignore
+  h3: ({ node, ...props }) => <h3 className="text-sm font-bold text-emerald-300/90 mt-3 mb-1" {...props} />,
+  // @ts-ignore
+  p: ({ node, ...props }) => <p className="mb-4 last:mb-0 text-slate-300 leading-relaxed" {...props} />,
+  // @ts-ignore
+  ul: ({ node, ...props }) => <ul className="list-disc list-outside mb-4 space-y-1.5 ml-4 mr-4 text-slate-300" {...props} />,
+  // @ts-ignore
+  ol: ({ node, ...props }) => <ol className="list-decimal list-outside mb-4 space-y-1.5 ml-4 mr-4 text-slate-300" {...props} />,
+  // @ts-ignore
+  li: ({ node, ...props }) => <li className="pl-1" {...props} />,
+  // @ts-ignore
+  strong: ({ node, ...props }) => <strong className="font-semibold text-white" {...props} />,
+  // @ts-ignore
+  a: ({ node, ...props }) => <a className="text-emerald-400 hover:text-emerald-300 underline decoration-emerald-500/30 underline-offset-2 transition-colors" target="_blank" rel="noopener noreferrer" {...props} />,
+  // @ts-ignore
+  blockquote: ({ node, ...props }) => <blockquote className="border-l-2 border-emerald-500 bg-emerald-500/5 px-4 py-2 my-4 rounded-r-lg italic text-slate-400" {...props} />,
+  // @ts-ignore
+  table: ({ node, ...props }) => <div className="overflow-x-auto my-4 rounded-xl border border-white/10"><table className="w-full text-sm text-left border-collapse" {...props} /></div>,
+  // @ts-ignore
+  thead: ({ node, ...props }) => <thead className="text-xs uppercase bg-slate-800/80 text-emerald-400" {...props} />,
+  // @ts-ignore
+  th: ({ node, ...props }) => <th className="px-4 py-3 border-b border-white/10 font-semibold" {...props} />,
+  // @ts-ignore
+  td: ({ node, ...props }) => <td className="px-4 py-3 border-b border-white/5 text-slate-300" {...props} />,
+  // @ts-ignore
+  code: ({ node, inline, ...props }: any) => inline
+    ? <code className="bg-slate-800/80 text-emerald-300 px-1.5 py-0.5 rounded-md text-xs font-mono" {...props} />
+    : <div className="bg-[#0f1117] border border-white/10 rounded-xl p-4 my-4 overflow-x-auto"><code className="text-sm font-mono text-slate-300" {...props} /></div>
+};
+
+const MessageBubble = memo(function MessageBubble({
+  msg,
+  isArabic,
+}: {
+  msg: Message;
+  isArabic: boolean;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 15, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      className={`flex items-end gap-3 ${msg.sender === "user" ? "flex-row-reverse" : ""}`}
+    >
+      <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 shadow-lg border border-white/10 ${
+        msg.sender === "user"
+          ? "bg-gradient-to-br from-blue-500 to-indigo-600"
+          : "bg-gradient-to-br from-emerald-500 to-emerald-700"
+      }`}>
+        {msg.sender === "user" ? <User size={13} className="text-white" /> : <Bot size={13} className="text-white" />}
+      </div>
+
+      <div className={`relative max-w-[85%] px-5 py-4 shadow-2xl ${
+        msg.sender === "user"
+          ? "bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-2xl rounded-br-sm border border-blue-500/30"
+          : "bg-[#161923]/80 backdrop-blur-md border border-white/[0.05] text-slate-200 rounded-2xl rounded-bl-sm"
+      }`}>
+        {msg.sender === "user" ? (
+          <p className={`whitespace-pre-wrap text-sm leading-relaxed ${isArabic ? "text-right font-arabic" : "text-left"}`}>
+            {msg.text}
+          </p>
+        ) : (
+          <div className={`text-[14.5px] leading-relaxed prose prose-invert prose-emerald max-w-none ${isArabic ? "text-right font-arabic" : "text-left"}`}>
+            <ReactMarkdown
+              remarkPlugins={REMARK_PLUGINS}
+              components={MARKDOWN_COMPONENTS}
+            >
+              {msg.text}
+            </ReactMarkdown>
+          </div>
+        )}
+      </div>
+    </motion.div>
+  );
+});
 
 export default function Home() {
   const [language, setLanguage] = useState<"en" | "ar">("en");
@@ -180,74 +262,7 @@ export default function Home() {
           {/* Render Messages */}
           <AnimatePresence initial={false}>
             {messages.map((msg) => (
-              <motion.div
-                key={msg.id}
-                initial={{ opacity: 0, y: 15, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                className={`flex items-end gap-3 ${msg.sender === "user" ? "flex-row-reverse" : ""}`}
-              >
-                <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 shadow-lg border border-white/10 ${
-                  msg.sender === "user" 
-                    ? "bg-gradient-to-br from-blue-500 to-indigo-600" 
-                    : "bg-gradient-to-br from-emerald-500 to-emerald-700"
-                }`}>
-                  {msg.sender === "user" ? <User size={13} className="text-white" /> : <Bot size={13} className="text-white" />}
-                </div>
-                
-                <div className={`relative max-w-[85%] px-5 py-4 shadow-2xl ${
-                  msg.sender === "user" 
-                    ? "bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-2xl rounded-br-sm border border-blue-500/30" 
-                    : "bg-[#161923]/80 backdrop-blur-md border border-white/[0.05] text-slate-200 rounded-2xl rounded-bl-sm"
-                }`}>
-                  {msg.sender === "user" ? (
-                    <p className={`whitespace-pre-wrap text-sm leading-relaxed ${language === 'ar' ? 'text-right font-arabic' : 'text-left'}`}>
-                        {msg.text}
-                    </p>
-                  ) : (
-                    <div className={`text-[14.5px] leading-relaxed prose prose-invert prose-emerald max-w-none ${language === 'ar' ? 'text-right font-arabic' : 'text-left'}`}>
-                      <ReactMarkdown 
-                        remarkPlugins={[remarkGfm as any]}
-                        components={{
-                          // @ts-ignore
-                          h1: ({node, ...props}) => <h1 className="text-lg font-bold text-white mt-5 mb-3 border-b border-white/10 pb-2" {...props} />,
-                          // @ts-ignore
-                          h2: ({node, ...props}) => <h2 className="text-base font-bold text-emerald-400 mt-4 mb-2" {...props} />,
-                          // @ts-ignore
-                          h3: ({node, ...props}) => <h3 className="text-sm font-bold text-emerald-300/90 mt-3 mb-1" {...props} />,
-                          // @ts-ignore
-                          p: ({node, ...props}) => <p className="mb-4 last:mb-0 text-slate-300 leading-relaxed" {...props} />,
-                          // @ts-ignore
-                          ul: ({node, ...props}) => <ul className="list-disc list-outside mb-4 space-y-1.5 ml-4 mr-4 text-slate-300" {...props} />,
-                          // @ts-ignore
-                          ol: ({node, ...props}) => <ol className="list-decimal list-outside mb-4 space-y-1.5 ml-4 mr-4 text-slate-300" {...props} />,
-                          // @ts-ignore
-                          li: ({node, ...props}) => <li className="pl-1" {...props} />,
-                          // @ts-ignore
-                          strong: ({node, ...props}) => <strong className="font-semibold text-white" {...props} />,
-                          // @ts-ignore
-                          a: ({node, ...props}) => <a className="text-emerald-400 hover:text-emerald-300 underline decoration-emerald-500/30 underline-offset-2 transition-colors" target="_blank" rel="noopener noreferrer" {...props} />,
-                          // @ts-ignore
-                          blockquote: ({node, ...props}) => <blockquote className="border-l-2 border-emerald-500 bg-emerald-500/5 px-4 py-2 my-4 rounded-r-lg italic text-slate-400" {...props} />,
-                          // @ts-ignore
-                          table: ({node, ...props}) => <div className="overflow-x-auto my-4 rounded-xl border border-white/10"><table className="w-full text-sm text-left border-collapse" {...props} /></div>,
-                          // @ts-ignore
-                          thead: ({node, ...props}) => <thead className="text-xs uppercase bg-slate-800/80 text-emerald-400" {...props} />,
-                          // @ts-ignore
-                          th: ({node, ...props}) => <th className="px-4 py-3 border-b border-white/10 font-semibold" {...props} />,
-                          // @ts-ignore
-                          td: ({node, ...props}) => <td className="px-4 py-3 border-b border-white/5 text-slate-300" {...props} />,
-                          // @ts-ignore
-                          code: ({node, inline, ...props}: any) => inline 
-                            ? <code className="bg-slate-800/80 text-emerald-300 px-1.5 py-0.5 rounded-md text-xs font-mono" {...props} />
-                            : <div className="bg-[#0f1117] border border-white/10 rounded-xl p-4 my-4 overflow-x-auto"><code className="text-sm font-mono text-slate-300" {...props} /></div>
-                        }}
-                      >
-                        {msg.text}
-                      </ReactMarkdown>
-                    </div>
-                  )}
-                </div>
-              </motion.div>
+              <MessageBubble key={msg.id} msg={msg} isArabic={language === "ar"} />
             ))}
           </AnimatePresence>
 
